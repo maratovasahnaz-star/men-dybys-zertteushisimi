@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Дыбыстар әлемі — Сабақ ойын</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #e0f7fa; --panel: #ffffff; --primary: #ff6b6b;
+      --secondary: #4ecdc4; --accent: #ff9800; --text: #37474f;
+    }
+    * { box-sizing: border-box; font-family: 'Nunito', sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; }
+    .game-container { width: 100%; max-width: 800px; text-align: center; }
+    .card { background: var(--panel); padding: 25px; border-radius: 25px; border: 4px solid var(--primary); box-shadow: 0 10px 30px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    
+    /* Топтастыру тапсырмасының стилі */
+    .sorting-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+    .drop-zone { background: #fffde7; border: 3px dashed #ccc; border-radius: 20px; min-height: 250px; padding: 15px; transition: 0.3s; }
+    .drop-zone.hover { border-color: var(--accent); background: #fff9c4; }
+    .drag-item { background: white; border: 2px solid var(--secondary); padding: 10px; border-radius: 12px; cursor: grab; margin-bottom: 10px; font-weight: 700; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    .drag-item:active { cursor: grabbing; }
+
+    /* Тапсырмалар стилі */
+    .audio-card { background: #f8f9fa; padding: 15px; border-radius: 15px; border: 2px solid #ddd; width: 110px; cursor: grab; }
+    .play-btn { background: var(--accent); border: none; border-radius: 50%; width: 50px; height: 50px; color: white; cursor: pointer; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+    .target-slot { background: #fffde7; border: 3px dashed #ccc; border-radius: 20px; min-height: 120px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .option-btn { width: 100%; background: #f0f0f0; border: 2px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 15px; cursor: pointer; font-weight: 700; font-size: 1.1rem; }
+    .correct { background: #a2f2a2 !important; border-color: #27ae60 !important; }
+    .wrong { background: #f2a2a2 !important; border-color: #c0392b !important; }
+
+    .screen { display: none; }
+    .active { display: block; animation: popIn 0.4s ease; }
+    @keyframes popIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .btn-main { padding: 15px 40px; background: var(--secondary); color: white; border: none; border-radius: 20px; font-size: 1.2rem; font-weight: 900; cursor: pointer; box-shadow: 0 5px 0 #3da8a0; margin-top: 20px; }
+    .certificate { border: 10px double var(--accent); padding: 40px; background: #fff; }
+  </style>
+</head>
+<body>
+
+<div class="game-container">
+  <div id="start-screen" class="screen active">
+    <div class="card">
+      <div style="font-size: 5rem;">🕵️‍♂️</div>
+      <h1>Дыбыстар әлеміне саяхат</h1>
+      <input type="text" id="player-name" placeholder="Атыңды жаз..." style="padding:15px; border-radius:12px; border:2px solid #ddd; margin:20px 0; width:80%; text-align:center;">
+      <button class="btn-main" onclick="startGame()">Бастау</button>
+    </div>
+  </div>
+
+  <div id="matching-screen" class="screen">
+    <div class="card">
+      <h2>1-тапсырма: Дыбыс иесін тап 🎧</h2>
+      <div style="display: flex; justify-content: center; gap: 15px; margin: 25px 0;" id="drag-container"></div>
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;" id="drop-container"></div>
+      <button id="to-quiz-btn" class="btn-main" style="display:none;" onclick="startQuiz()">Келесі →</button>
+    </div>
+  </div>
+
+  <div id="quiz-screen" class="screen">
+    <div class="card">
+      <h2 id="quiz-question-text"></h2>
+      <div id="quiz-options"></div>
+      <button id="to-sort-btn" class="btn-main" style="display:none;" onclick="startSorting()">Келесі →</button>
+    </div>
+  </div>
+
+  <div id="sort-screen" class="screen">
+    <div class="card">
+      <h2>3-тапсырма: Жағымды және жағымсыз дыбыстар</h2>
+      <p>Дыбыстарды тиісті ұяшықтарға сүйреп апар!</p>
+      
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px 0;" id="sort-items">
+        </div>
+
+      <div class="sorting-grid">
+        <div class="drop-zone" id="zone-positive" ondragover="allowDrop(event)" ondrop="handleSortDrop(event, 'positive')">
+          <h3 style="color: var(--secondary);">😊 Жағымды</h3>
+          <div class="content" id="pos-content"></div>
+        </div>
+        <div class="drop-zone" id="zone-negative" ondragover="allowDrop(event)" ondrop="handleSortDrop(event, 'negative')">
+          <h3 style="color: var(--primary);">😫 Жағымсыз</h3>
+          <div class="content" id="neg-content"></div>
+        </div>
+      </div>
+      <button id="finish-btn" class="btn-main" style="display:none;" onclick="showFinish()">Аяқтау 🏁</button>
+    </div>
+  </div>
+
+  <div id="finish-screen" class="screen">
+    <div class="card certificate">
+        <h1>СЕРТИФИКАТ</h1>
+        <h2 id="final-name" style="text-decoration: underline; margin: 15px 0;"></h2>
+        <p>Дыбыстар әлемін толық зерттеп шыққаны үшін табысталады!</p>
+        <div style="font-size: 4rem; margin: 15px 0;">🏆</div>
+        <h3>Ұпай: <span id="final-score"></span></h3>
+        <button class="btn-main" onclick="location.reload()">Қайталау</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let score = 0;
+  let currentAudio = null;
+  const audioObjects = {};
+
+  function startGame() {
+    if(!document.getElementById('player-name').value) return alert("Атыңды жаз!");
+    showScreen('matching-screen');
+    initMatching();
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function playSound(id, file) {
+    if (currentAudio) { currentAudio.pause(); currentAudio.currentTime = 0; }
+    if (!audioObjects[id]) audioObjects[id] = new Audio(file);
+    currentAudio = audioObjects[id];
+    currentAudio.play();
+  }
+
+  function stopAudio() { if (currentAudio) { currentAudio.pause(); currentAudio.currentTime = 0; currentAudio = null; } }
+
+  // 1-тапсырма
+  function initMatching() {
+    const data = [
+      {id:'bird', n:'Бұлбұл', i:'🐦', f:'sounds/bulbul.mp3'},
+      {id:'alarm', n:'Оятқыш', i:'⏰', f:'sounds/alarm.mp3'},
+      {id:'rain', n:'Жаңбыр', i:'🌧️', f:'sounds/rain.mp3'},
+      {id:'thunder', n:'Найзағай', i:'⚡', f:'sounds/thunder.mp3'}
+    ];
+    let matched = 0;
+    const dragCont = document.getElementById('drag-container');
+    const dropCont = document.getElementById('drop-container');
+    data.sort(()=>Math.random()-0.5).forEach(item => {
+      const d = document.createElement('div'); d.className='audio-card'; d.draggable=true;
+      d.id = 'drag-' + item.id;
+      d.innerHTML = `<button class="play-btn" onclick="playSound('${item.id}', '${item.f}')">▶️</button><br><small>Тыңдау</small>`;
+      d.ondragstart = (e) => e.dataTransfer.setData('text', item.id);
+      dragCont.appendChild(d);
+    });
+    data.sort(()=>Math.random()-0.5).forEach(item => {
+      const s = document.createElement('div'); s.className='target-slot';
+      s.innerHTML = `<div style="font-size:2rem">${item.i}</div><b>${item.n}</b>`;
+      s.ondragover = (e) => e.preventDefault();
+      s.ondrop = (e) => {
+        if(e.dataTransfer.getData('text') === item.id) {
+          stopAudio(); s.innerHTML = "✅ Дұрыс!"; s.style.background = "#a2f2a2"; matched++;
+          document.getElementById('drag-'+item.id).style.visibility = 'hidden';
+          if(matched === 4) document.getElementById('to-quiz-btn').style.display = 'inline-block';
+        }
+      };
+      dropCont.appendChild(s);
+    });
+  }
+
+  // 2-тапсырма
+  let quizIdx = 0;
+  const quizData = [
+    {t: "Домбыра ішегін шерткенде не пайда болады?", o: ["Жарық", "Тербеліс", "Жел"], c: 1},
+    {t: "Дыбыстың қаттылығын реттейтін құрылғы?", o: ["Микшер", "Экран", "Пернетақта"], c: 0}
+  ];
+  function startQuiz() { showScreen('quiz-screen'); loadQuiz(); }
+  function loadQuiz() {
+    const q = quizData[quizIdx];
+    document.getElementById('quiz-question-text').textContent = q.t;
+    const cont = document.getElementById('quiz-options'); cont.innerHTML = "";
+    q.o.forEach((opt, i) => {
+      const b = document.createElement('button'); b.className="option-btn"; b.textContent=opt;
+      b.onclick = () => {
+        if(i === q.c) { b.classList.add('correct'); score+=25; } else b.classList.add('wrong');
+        document.querySelectorAll('.option-btn').forEach(btn => btn.disabled = true);
+        setTimeout(() => {
+          quizIdx++;
+          if(quizIdx < quizData.length) loadQuiz();
+          else document.getElementById('to-sort-btn').style.display = 'inline-block';
+        }, 800);
+      };
+      cont.appendChild(b);
+    });
+  }
+
+  // 3-тапсырма: Топтастыру (Memory Game орнына)
+  const sortData = [
+    {id:'s1', t:'Бұлбұлдың сайрауы', type:'positive'},
+    {id:'s2', t:'Бесік жыры', type:'positive'},
+    {id:'s3', t:'Табиғат дыбысы', type:'positive'},
+    {id:'s4', t:'Трактордың дауысы', type:'negative'},
+    {id:'s5', t:'Қатты айқай', type:'negative'},
+    {id:'s6', t:'Дрельдің дыбысы', type:'negative'}
+  ];
+  let sortedCount = 0;
+
+  function startSorting() { showScreen('sort-screen'); initSorting(); }
+  function initSorting() {
+    const cont = document.getElementById('sort-items');
+    sortData.sort(()=>Math.random()-0.5).forEach(item => {
+      const d = document.createElement('div'); d.className='drag-item'; d.draggable=true;
+      d.textContent = item.t; d.id = item.id;
+      d.ondragstart = (e) => e.dataTransfer.setData('text', item.id);
+      cont.appendChild(d);
+    });
+  }
+  function allowDrop(e) { e.preventDefault(); e.currentTarget.classList.add('hover'); }
+  function handleSortDrop(e, zoneType) {
+    e.preventDefault();
+    e.currentTarget.classList.remove('hover');
+    const id = e.dataTransfer.getData('text');
+    const item = sortData.find(x => x.id === id);
+    if(item.type === zoneType) {
+      const el = document.getElementById(id);
+      el.style.display = 'none';
+      const copy = document.createElement('div');
+      copy.className = 'drag-item'; copy.textContent = '✅ ' + item.t;
+      document.getElementById(zoneType === 'positive' ? 'pos-content' : 'neg-content').appendChild(copy);
+      sortedCount++; score += 10;
+      if(sortedCount === sortData.length) document.getElementById('finish-btn').style.display = 'inline-block';
+    } else {
+      alert("Бұл дыбыс басқа топқа жатады! 😊");
+    }
+  }
+
+  function showFinish() {
+    showScreen('finish-screen');
+    document.getElementById('final-name').textContent = document.getElementById('player-name').value;
+    document.getElementById('final-score').textContent = score + " ұпай";
+    new Audio('https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3').play();
+  }
+</script>
+</body>
+</html>
